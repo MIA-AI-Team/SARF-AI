@@ -1,0 +1,57 @@
+{
+  "_meta": {
+    "description": "Mock emergency fleet for the SARF AI demo: 2 mobile pumps and 1 water-removal vehicle.",
+    "is_mock": true,
+    "data_source": "SARF AI Simulated Emergency Fleet"
+  },
+  "resources": [
+    {
+      "resource_id": "pump_01",
+      "name": "High-Capacity Dewatering Pump Alpha",
+      "resource_type": "mobile_pump",
+      "status": "available",
+      "latitude": 31.2195,
+      "longitude": 29.9485,
+      "depot_name": "East Alexandria Depot",
+      "capacity": 350.0,
+      "capacity_unit": "m3_per_hour",
+      "average_speed_kmh": 25.0,
+      "compatible_task_types": ["flood_water_pumping", "critical_access_clearance"],
+      "is_mock": true,
+      "data_source": "SARF AI Simulated Emergency Fleet",
+      "disclaimer": "Simulated unit for hackathon demonstration only. Not a real municipal asset."
+    },
+    {
+      "resource_id": "pump_02",
+      "name": "Medium Mobile Pump Beta",
+      "resource_type": "mobile_pump",
+      "status": "available",
+      "latitude": 31.2268,
+      "longitude": 29.9430,
+      "depot_name": "Sidi Gaber Emergency Yard",
+      "capacity": 250.0,
+      "capacity_unit": "m3_per_hour",
+      "average_speed_kmh": 25.0,
+      "compatible_task_types": ["flood_water_pumping"],
+      "is_mock": true,
+      "data_source": "SARF AI Simulated Emergency Fleet",
+      "disclaimer": "Simulated unit for hackathon demonstration only. Not a real municipal asset."
+    },
+    {
+      "resource_id": "vehicle_01",
+      "name": "Suction & Water-Removal Tanker 01",
+      "resource_type": "water_removal_vehicle",
+      "status": "available",
+      "latitude": 31.2090,
+      "longitude": 29.9285,
+      "depot_name": "Central Bab Sharqi Yard",
+      "capacity": 180.0,
+      "capacity_unit": "m3_per_hour",
+      "average_speed_kmh": 30.0,
+      "compatible_task_types": ["mobile_water_removal", "critical_access_clearance"],
+      "is_mock": true,
+      "data_source": "SARF AI Simulated Emergency Fleet",
+      "disclaimer": "Simulated unit for hackathon demonstration only. Not a real municipal asset."
+    }
+  ]
+}

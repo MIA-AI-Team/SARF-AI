@@ -1,0 +1,78 @@
+{
+  "_meta": {
+    "description": "Named weather override scenarios for the SARF AI judge demo. hourly_precipitation_mm is mm/h for the next 3 hours. Expected outcomes follow R = 0.55*S_r + 0.45*(100 - Q_i).",
+    "is_mock": true,
+    "data_source": "SARF AI Demo Scenario Library"
+  },
+  "scenarios": {
+    "default": {
+      "title": "Flagship Judge Demo: Infrastructure Drives Urgency",
+      "description": "Sporting receives the heaviest rain but has good drainage; Smouha receives less rain but its very poor drainage pushes it to Critical.",
+      "areas": {
+        "smouha": {
+          "hourly_precipitation_mm": [3.5, 5.0, 4.2],
+          "hourly_precipitation_probability_pct": [80, 90, 85]
+        },
+        "sporting": {
+          "hourly_precipitation_mm": [6.0, 10.0, 7.5],
+          "hourly_precipitation_probability_pct": [85, 95, 90]
+        },
+        "raml": {
+          "hourly_precipitation_mm": [1.2, 2.0, 1.4],
+          "hourly_precipitation_probability_pct": [60, 70, 65]
+        }
+      },
+      "expected_outcomes": {
+        "smouha": "Critical (S_r=45, Q_i=10, R=65.25)",
+        "sporting": "Moderate (S_r=75, Q_i=75, R=52.50)",
+        "raml": "Low (S_r=20, Q_i=55, R=31.25)"
+      }
+    },
+    "clear_sky": {
+      "title": "Clear Sky: Low-Rainfall Override",
+      "description": "All areas below 1 mm/h. Verifies the rule that precipitation < 1 mm/h forces Low weather-based risk even for poorly drained Smouha.",
+      "areas": {
+        "smouha": {
+          "hourly_precipitation_mm": [0.1, 0.2, 0.0],
+          "hourly_precipitation_probability_pct": [10, 15, 5]
+        },
+        "sporting": {
+          "hourly_precipitation_mm": [0.2, 0.4, 0.1],
+          "hourly_precipitation_probability_pct": [15, 20, 10]
+        },
+        "raml": {
+          "hourly_precipitation_mm": [0.0, 0.0, 0.0],
+          "hourly_precipitation_probability_pct": [5, 5, 0]
+        }
+      },
+      "expected_outcomes": {
+        "smouha": "Low (rain < 1 mm/h override)",
+        "sporting": "Low (rain < 1 mm/h override)",
+        "raml": "Low (rain < 1 mm/h override)"
+      }
+    },
+    "severe_squall_contention": {
+      "title": "Severe Squall: Resource Contention",
+      "description": "Intense squall pushes all three areas to Critical, creating more tasks than the 2 pumps + 1 vehicle fleet can cover; tests greedy allocation and hospital-access prioritisation.",
+      "areas": {
+        "smouha": {
+          "hourly_precipitation_mm": [12.0, 16.0, 13.5],
+          "hourly_precipitation_probability_pct": [95, 100, 95]
+        },
+        "sporting": {
+          "hourly_precipitation_mm": [14.0, 18.0, 15.0],
+          "hourly_precipitation_probability_pct": [95, 100, 95]
+        },
+        "raml": {
+          "hourly_precipitation_mm": [11.0, 15.5, 13.0],
+          "hourly_precipitation_probability_pct": [90, 95, 95]
+        }
+      },
+      "expected_outcomes": {
+        "smouha": "Critical (S_r=100, Q_i=10, R=95.50)",
+        "sporting": "Critical (S_r=100, Q_i=75, R=66.25)",
+        "raml": "Critical (S_r=100, Q_i=55, R=75.25)"
+      }
+    }
+  }
+}
