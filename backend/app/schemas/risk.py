@@ -35,6 +35,8 @@ class RiskPrediction(SarfModel):
     risk_score: float = Field(..., ge=0.0, le=100.0, description="R")
     severity: RiskSeverity
     low_rainfall_override_applied: bool = False
+    exposure_bonus: float = Field(default=0.0, ge=0.0, le=15.0)
+    recommended_priority_score: Optional[float] = Field(default=None, ge=0.0, le=100.0)
     weather_source_type: WeatherSourceType
     explanation: str
     assessed_at: datetime = Field(default_factory=utc_now)

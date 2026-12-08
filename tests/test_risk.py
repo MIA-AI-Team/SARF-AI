@@ -170,6 +170,10 @@ def test_hospital_area_prioritised_in_severe_squall() -> None:
     assert prio[AreaId.RAML] == pytest.approx(85.25)
     assert prio[AreaId.SPORTING] == pytest.approx(71.25)
     assert all(v <= 100 for v in prio.values())
+    # Also exposed directly on RiskPrediction so planning doesn't have to recompute it
+    by_area = {p.area_id: p for p in out.predictions}
+    assert by_area[AreaId.RAML].exposure_bonus == 10.0
+    assert by_area[AreaId.RAML].recommended_priority_score == pytest.approx(85.25)
 
 
 def test_no_exposure_bonus_without_rain() -> None:
@@ -177,6 +181,8 @@ def test_no_exposure_bonus_without_rain() -> None:
     out = evaluate_city_risk(_scenario("clear_sky"), infra)
     raml = next(p for p in out.predictions if p.area_id == AreaId.RAML)
     assert area_task_priority(raml, infra[AreaId.RAML]) == raml.risk_score
+    assert raml.exposure_bonus == 0.0
+    assert raml.recommended_priority_score == raml.risk_score
 
 
 # ---------------------------------------------------------------------------

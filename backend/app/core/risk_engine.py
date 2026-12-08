@@ -174,6 +174,10 @@ def assess_area_risk(
         )
 
     result = calculate_risk(snapshot.max_precipitation_mm_3h, infrastructure.quality_score)
+    exposure = assess_exposure(infrastructure)
+    applied_bonus = 0.0 if result.low_rainfall_override_applied else exposure.bonus
+    priority = round(min(100.0, result.risk_score + applied_bonus), 2)
+
     return RiskPrediction(
         area_id=snapshot.area_id,
         status=SituationStatus.PREDICTED_RISK,
@@ -183,6 +187,8 @@ def assess_area_risk(
         risk_score=result.risk_score,
         severity=result.severity,
         low_rainfall_override_applied=result.low_rainfall_override_applied,
+        exposure_bonus=applied_bonus,
+        recommended_priority_score=priority,
         weather_source_type=snapshot.source_type,
         explanation=_build_explanation(snapshot, infrastructure, result),
     )

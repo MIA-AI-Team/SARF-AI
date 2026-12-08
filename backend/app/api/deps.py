@@ -312,7 +312,15 @@ class StubPlannerVerifier:
                         origin_type=TaskOriginType.CRITICAL_AREA_RISK,
                         situation_status=SituationStatus.PREDICTED_RISK,
                         severity=pred.severity,
-                        priority_score=min(100.0, round(pred.risk_score, 2)),
+                        priority_score=min(
+                        100.0,
+                        round(
+                            pred.recommended_priority_score
+                            if pred.recommended_priority_score is not None
+                            else pred.risk_score,
+                            2,
+                        ),
+                    ),
                         target_latitude=area.latitude,
                         target_longitude=area.longitude,
                         source_reference_id=pred.area_id.value,
