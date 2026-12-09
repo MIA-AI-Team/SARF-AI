@@ -158,7 +158,7 @@ def planning_node(state: SARFGraphState) -> dict[str, Any]:
         if state.get("report_result") is not None:
             reports.append(state["report_result"])  # type: ignore[arg-type]
 
-        vision_assessments = []
+        vision_assessments = list(state.get("existing_vision_assessments") or [])
         if state.get("vision_result") is not None:
             vision_assessments.append(state["vision_result"])  # type: ignore[arg-type]
 

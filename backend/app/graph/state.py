@@ -20,6 +20,7 @@ from ..schemas import (
     InfrastructureProfile,
     SARFGraphState,
     STATE_OUTPUT_KEYS,
+    VisionAssessment,
 )
 
 AreaKey = Union[AreaId, str]
@@ -32,6 +33,7 @@ def build_initial_state(
     available_resources: Optional[list[EmergencyResource]] = None,
     report_input: Optional[CitizenReportCreate] = None,
     existing_reports: Optional[list[CitizenReport]] = None,
+    existing_vision_assessments: Optional[list[VisionAssessment]] = None,
     scenario_name: Optional[str] = None,
     run_id: Optional[str] = None,
 ) -> SARFGraphState:
@@ -44,6 +46,7 @@ def build_initial_state(
         "available_resources": list(available_resources or []),
         "report_input": report_input,
         "existing_reports": list(existing_reports or []),
+        "existing_vision_assessments": list(existing_vision_assessments or []),
         "weather_result": None,
         "report_result": None,
         "vision_result": None,
