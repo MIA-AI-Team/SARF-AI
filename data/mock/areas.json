@@ -1,0 +1,113 @@
+{
+  "_meta": {
+    "description": "SARF AI pilot micro-areas in eastern/central Alexandria, Egypt. Coordinates are approximate area centroids for demo purposes.",
+    "is_mock": true,
+    "data_source": "SARF AI hackathon pilot area registry (approximate coordinates)"
+  },
+  "areas": [
+    {
+      "area_id": "smouha",
+      "name_en": "Smouha / Victor Emmanuel Square",
+      "name_ar": "سموحة / ميدان فيكتور عمانويل",
+      "district": "Sidi Gaber District (East Alexandria)",
+      "latitude": 31.2156,
+      "longitude": 29.9420,
+      "aliases_ar": [
+        "سموحة",
+        "سموحه",
+        "ميدان فيكتور عمانويل",
+        "ميدان فكتور عمانويل",
+        "فيكتور عمانويل",
+        "فكتور عمانويل",
+        "فيكتور ايمانويل",
+        "ميدان سموحة",
+        "شارع فوزي معاذ",
+        "فوزي معاذ",
+        "كوبري سموحة"
+      ],
+      "aliases_en": [
+        "smouha",
+        "smoha",
+        "semouha",
+        "victor emmanuel",
+        "victor emmanuel square",
+        "victor emanuel",
+        "fawzy moaz"
+      ],
+      "critical_landmarks": [
+        "Victor Emmanuel Square roundabout",
+        "Smouha underpass approach",
+        "Fawzy Moaz Street"
+      ],
+      "description": "Dense residential/commercial hub around Victor Emmanuel Square with low-lying streets prone to ponding."
+    },
+    {
+      "area_id": "sporting",
+      "name_en": "Sporting Club Perimeter",
+      "name_ar": "محيط نادي سبورتنج",
+      "district": "Sidi Gaber District (East Alexandria)",
+      "latitude": 31.2235,
+      "longitude": 29.9362,
+      "aliases_ar": [
+        "سبورتنج",
+        "سبورتينج",
+        "سبورتنغ",
+        "نادي سبورتنج",
+        "نادي سبورتينج",
+        "نادى سبورتنج",
+        "النادي السبورتنج",
+        "محطة سبورتنج",
+        "شارع بورسعيد سبورتنج"
+      ],
+      "aliases_en": [
+        "sporting",
+        "sporting club",
+        "alexandria sporting club",
+        "sporting station"
+      ],
+      "critical_landmarks": [
+        "Alexandria Sporting Club gates",
+        "Sporting tram station",
+        "Port Said Street segment"
+      ],
+      "description": "Perimeter streets of the Alexandria Sporting Club with comparatively well-maintained drainage."
+    },
+    {
+      "area_id": "raml",
+      "name_en": "Raml Children's Hospital Area",
+      "name_ar": "منطقة مستشفى أطفال الرمل",
+      "district": "Raml District (East-Central Alexandria, Wingat)",
+      "latitude": 31.2319,
+      "longitude": 29.9575,
+      "aliases_ar": [
+        "مستشفى أطفال الرمل",
+        "مستشفي اطفال الرمل",
+        "مستشفى الأطفال الرمل",
+        "مستشفى اطفال",
+        "اطفال الرمل",
+        "أطفال الرمل",
+        "الرمل",
+        "حي الرمل",
+        "منطقة الرمل",
+        "قسم الرمل",
+        "وينجت",
+        "ونجت"
+      ],
+      "aliases_en": [
+        "raml",
+        "el raml",
+        "al raml",
+        "raml children's hospital",
+        "raml childrens hospital",
+        "children's hospital",
+        "wingat"
+      ],
+      "critical_landmarks": [
+        "Raml Children's Hospital emergency entrance",
+        "Hospital access road",
+        "Wingat tram crossing"
+      ],
+      "description": "Area around the Raml Children's Hospital where blocked access roads directly affect emergency care."
+    }
+  ]
+}

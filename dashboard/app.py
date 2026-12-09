@@ -1,3 +1,5 @@
+from html import escape
+
 import streamlit as st
 
 import api_client
@@ -41,12 +43,12 @@ button[kind="primary"] p { color:#fff !important; }
 .banner { background:#FFF4D6; border-left:4px solid #B7791F; padding:8px 12px; border-radius:4px; font-size:.9rem; margin-bottom:12px; }
 </style>""", unsafe_allow_html=True)
 
-for key, default in (("run", None), ("run_key", "__none__"), ("notice", None), ("draft", ""), ("sample_i", 0)):
+for key, default in (("run", None), ("run_key", "__none__"), ("notice", None), ("draft", ""), ("sample_i", 0), ("photo_version", 0)):
     st.session_state.setdefault(key, default)
 
 
 @st.cache_data(ttl=60)
-def cached_areas(scenario):
+def cached_areas(scenario, backend):
     return ds.load_areas(scenario)
 
 
@@ -54,15 +56,21 @@ def cached_areas(scenario):
 st.sidebar.header("Rainfall input")
 mode = st.sidebar.radio("Source", ["Demo scenario", "Live forecast"],
                         help="Demo scenarios reliably show the system reacting. The live forecast is often dry.")
-scenario = st.sidebar.selectbox("Scenario", ds.load_scenarios()) if mode == "Demo scenario" else None
-areas, source = cached_areas(scenario)
-resources = ds.load_resources()
-st.session_state.cur_scenario = scenario
-
+using_mock = api_client.using_mock()
+backend = "mock" if using_mock else api_client.BASE
+if st.session_state.get("backend") != backend:
+    st.session_state.run, st.session_state.run_key, st.session_state.notice = None, "__none__", None
+    st.session_state.backend = backend
 try:
     health = api_client.health()
-except Exception:
-    health = None
+    scenario = st.sidebar.selectbox("Scenario", ds.load_scenarios()) if mode == "Demo scenario" else None
+    areas = cached_areas(scenario, backend)
+    resources = ds.load_resources()
+except (api_client.ApiError, KeyError, ValueError, TypeError) as exc:
+    st.title("SARF AI")
+    st.error(f"Could not load operations data: {exc}")
+    st.stop()
+st.session_state.cur_scenario = scenario
 
 
 def run_assessment():
@@ -78,6 +86,8 @@ def reset_demo():
     try:
         api_client.reset()
         st.session_state.run, st.session_state.run_key, st.session_state.notice = None, "__none__", None
+        st.session_state.draft = ""
+        st.session_state.photo_version += 1
     except Exception as e:
         st.session_state.notice = f"Reset failed: {e}"
 
@@ -90,7 +100,7 @@ for a in areas:
         st.sidebar.warning("Offline fallback in use: " + a["fallback_reason"])
         break
 st.sidebar.button("Reset demo", on_click=reset_demo, help="Clears reports and plans and frees all units.")
-st.sidebar.caption(f"Area data: {source}")
+st.sidebar.caption("Area data: built-in simulation" if using_mock else "Area data: backend API")
 
 # ---- derived state ----
 run = st.session_state.run if st.session_state.run_key == scenario else None
@@ -107,11 +117,8 @@ st.title("SARF AI")
 st.caption("Flood assessment and emergency resource planning, eastern Alexandria pilot")
 st.markdown("<div class='banner'>Infrastructure, resources and demo rainfall are simulated, not official municipal "
             "measurements. Risk is flood susceptibility, not a confirmed flood.</div>", unsafe_allow_html=True)
-if api_client.using_mock():
-    st.info(f"Running on the built-in mock backend (no API found at {api_client.BASE}). Everything shown is simulated "
-            "and lives only in this dashboard process. It switches to the real backend automatically once that is running.")
-if health is None:
-    st.error(f"Backend unreachable at {api_client.BASE}. Start it with: uvicorn backend.app.main:app --port 8000")
+if using_mock:
+    st.info("Built-in simulation is active. Reports, forecasts and plans on this dashboard are demo data.")
 if st.session_state.notice:
     st.warning(st.session_state.notice)
 if run and run.get("used_stub_components"):
@@ -139,8 +146,8 @@ def callout(areas, risks):
     rt, rr = risks[top["area_id"]], risks[rainy["area_id"]]
     if top["area_id"] == rainy["area_id"] or top["rain_mm_h"] >= rainy["rain_mm_h"] or rt["score"] <= rr["score"] or rt["severity"] == "Low":
         return None
-    return (f"<b>{top['name_en']}</b> is {rt['severity']} ({rt['score']:.0f}) with {top['rain_mm_h']:.1f} mm/h, "
-            f"while <b>{rainy['name_en']}</b> gets more rain ({rainy['rain_mm_h']:.1f} mm/h) but is {rr['severity']} "
+    return (f"<b>{escape(top['name_en'])}</b> is {rt['severity']} ({rt['score']:.0f}) with {top['rain_mm_h']:.1f} mm/h, "
+            f"while <b>{escape(rainy['name_en'])}</b> gets more rain ({rainy['rain_mm_h']:.1f} mm/h) but is {rr['severity']} "
             f"({rr['score']:.0f}). Drainage quality {top['infra_quality']:.0f}/100 vs {rainy['infra_quality']:.0f}/100: "
             f"rainfall alone does not decide severity.")
 

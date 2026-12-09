@@ -12,6 +12,7 @@ import time
 
 import requests
 
+import env  # Load dashboard settings before reading environment variables.
 import mock_backend
 
 BASE = os.getenv("SARF_API_URL", "http://127.0.0.1:8000")
@@ -84,13 +85,15 @@ def reports():
     return _mock(mock_backend.reports) if using_mock() else _call("GET", "/reports")
 
 
-def submit_report(raw_text, image_b64=None, mime=None):
+def submit_report(raw_text, image_b64=None, mime=None, *, area_hint=None):
     if using_mock():
-        return _mock(mock_backend.submit_report, raw_text, image_b64, mime)
+        return _mock(mock_backend.submit_report, raw_text, image_b64, mime, area_hint=area_hint)
     body = {"raw_text": raw_text}
+    if area_hint is not None:
+        body["reporter_hint_area_id"] = area_hint
     if image_b64:
         body.update(image_base64=image_b64, image_mime_type=mime or "image/jpeg")
-    return _call("POST", "/reports", json=body)
+    return _call("POST", "/reports", json=body, timeout=50)
 
 
 def assess(scenario="default"):

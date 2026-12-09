@@ -128,11 +128,13 @@ def _match_area(text):
     return None, 0.0
 
 
-def submit_report(raw_text, image_b64=None, mime=None):
+def submit_report(raw_text, image_b64=None, mime=None, *, area_hint=None):
     text = (raw_text or "").strip()
     if not text:
         raise MockApiError("POST /reports -> 422: raw_text is required")
     area_id, conf = _match_area(text)
+    if area_id is None and area_hint is not None:
+        area_id, conf = area_hint, 0.75
     blocked = any(w in text for w in ("مقطوع", "مش عارفة", "مش قادرة", "مش قادر", "مسدود"))
     if any(w in text for w in ("وسط", "خصر", "غرقانة")):
         depth, sev = "waist", "high"
@@ -152,14 +154,14 @@ def submit_report(raw_text, image_b64=None, mime=None):
         "road_blocked": blocked, "water_depth_category": depth,
         "summary_en": f"Citizen reports {depth if depth != 'unknown' else 'unspecified'} water near {name}"
                       + (", road blocked." if blocked else "."),
-        "needs_human_review": review, "status": "needs_review" if review else "unverified",
+        "needs_human_review": review, "status": "reported_incident",
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
     vision = None
     if image_b64:
         vision = {"report_id": report_id, "area_id": area_id, "water_visible": True, "confidence": 0.78,
                   "severity_estimate": sev, "evidence": "Mock vision result: standing water visible on road surface.",
-                  "needs_human_review": True}
+                  "needs_human_review": True, "resulting_status": "reported_incident"}
     item = {"report": report, "vision_assessment": vision,
             "location_match": {"matched": area_id is not None, "confidence": conf, "method": "alias_dictionary"},
             "used_stub": True}
@@ -311,6 +313,8 @@ def decide(plan_id, decision):
         raise MockApiError(f"POST /operations/plans/{plan_id}/decision -> 404: plan not found")
     if decision not in ("approved", "rejected"):
         raise MockApiError("POST decision -> 422: decision must be approved or rejected")
+    if plan["approval_status"] != "pending_approval":
+        raise MockApiError("POST decision -> 409: plan already decided")
     if decision == "approved" and not plan["verification_passed"]:
         raise MockApiError("POST decision -> 422: verification failed, plan cannot be approved")
     plan["approval_status"] = decision

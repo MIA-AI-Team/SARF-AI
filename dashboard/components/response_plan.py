@@ -1,3 +1,5 @@
+from html import escape
+
 import streamlit as st
 
 import api_client
@@ -33,7 +35,7 @@ def render(areas, resources, plan):
             st.markdown(f"{t.get('origin_type', '').replace('_', ' ').capitalize()}, {t.get('severity', '')}, "
                         f"priority {t.get('priority_score', 0):.0f} &nbsp;|&nbsp; {a['distance_km']} km, ETA {a['estimated_eta_minutes']:.0f} min "
                         f"({a['routing_method'].replace('_', ' ')})")
-            st.markdown(f"<span class='muted'>{a['rationale']}</span>", unsafe_allow_html=True)
+            st.markdown(f"<span class='muted'>{escape(a['rationale'])}</span>", unsafe_allow_html=True)
     if not plan.get("assignments"):
         st.info("No actions in this plan.")
     for u in plan.get("unassigned_tasks", []):
@@ -54,5 +56,5 @@ def render(areas, resources, plan):
     c1, c2, _ = st.columns([1, 1, 3])
     can = ok and status == "pending_approval"
     c1.button("Approve plan", type="primary", disabled=not can, on_click=decide, args=("approved",))
-    c2.button("Reject plan", disabled=not can, on_click=decide, args=("rejected",))
+    c2.button("Reject plan", disabled=status != "pending_approval", on_click=decide, args=("rejected",))
     st.caption("Simulated plan. Approving marks the mock units as assigned. It does not dispatch real equipment.")

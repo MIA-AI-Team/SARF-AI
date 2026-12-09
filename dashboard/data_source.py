@@ -3,81 +3,44 @@ Risk cards use the API's own risk scores once an assessment has run; calc_risk()
 (same formula) so cards show something before the first run."""
 import api_client
 
-AREAS = [
-    {"area_id": "smouha", "name_en": "Smouha / Victor Emmanuel Square", "name_ar": "سموحة / ميدان فيكتور عمانويل",
-     "lat": 31.2156, "lon": 29.942, "infra_quality": 10.0, "drainage": "Very poor", "rain_mm_h": 5.0},
-    {"area_id": "sporting", "name_en": "Sporting Club Perimeter", "name_ar": "محيط نادي سبورتنج",
-     "lat": 31.2235, "lon": 29.9362, "infra_quality": 75.0, "drainage": "Good", "rain_mm_h": 10.0},
-    {"area_id": "raml", "name_en": "Raml Children's Hospital Area", "name_ar": "منطقة مستشفى أطفال الرمل",
-     "lat": 31.2319, "lon": 29.9575, "infra_quality": 55.0, "drainage": "Fair", "rain_mm_h": 2.0},
-]
-RESOURCES = [
-    {"resource_id": "pump_01", "name": "Pump 01", "type": "mobile_pump", "lat": 31.2050, "lon": 29.9500, "status": "available"},
-    {"resource_id": "pump_02", "name": "Pump 02", "type": "mobile_pump", "lat": 31.2250, "lon": 29.9300, "status": "available"},
-    {"resource_id": "vehicle_01", "name": "Vehicle 01", "type": "water_removal_vehicle", "lat": 31.2120, "lon": 29.9380, "status": "available"},
-]
-DEFAULT_SCENARIOS = ["default", "clear_sky", "severe_squall_contention"]
-
-
-
 def load_areas(scenario=None):
-    """Returns (areas, source_label). scenario=None means the live Open-Meteo forecast."""
-    try:
-        raw = api_client.areas()
-        weather = {w["area_id"]: w for w in api_client.weather(scenario).get("areas", [])}
-        areas = []
-        for item in raw:
-            a, inf = item["area"], item.get("infrastructure", {})
-            w = weather.get(a["area_id"], {})
-            areas.append({
-                "area_id": a["area_id"], "name_en": a["name_en"], "name_ar": a["name_ar"],
-                "lat": a["latitude"], "lon": a["longitude"],
-                "infra_quality": float(inf.get("quality_score", 50)),
-                "drainage": str(inf.get("drainage_capacity_class", "unknown")).replace("_", " ").capitalize(),
-                "rain_mm_h": float(w.get("max_precipitation_mm_3h", 0.0)),
-                "rain_source": f"{w.get('provider', '?')} ({w.get('source_type', '?')})",
-                "forecast_timestamp": w.get("forecast_timestamp"),
-                "fallback_reason": w.get("fallback_reason"),
-                "bottlenecks": inf.get("known_bottlenecks", []), "aliases_ar": a.get("aliases_ar", []),
-                "disclaimer": inf.get("disclaimer"),
-            })
-        if areas:
-            return areas, "API-provided data"
-    except Exception:
-        pass
-    return [dict(a) for a in AREAS], "built-in sample (API unreachable)"
+    """Return areas with the forecast and infrastructure data from the selected backend."""
+    raw = api_client.areas()
+    weather = {row["area_id"]: row for row in api_client.weather(scenario)["areas"]}
+    areas = []
+    for item in raw:
+        area, infrastructure = item["area"], item["infrastructure"]
+        rainfall = weather.get(area["area_id"])
+        if rainfall is None:
+            raise api_client.ApiError(f"Rainfall is unavailable for {area['name_en']}.")
+        areas.append({
+            "area_id": area["area_id"], "name_en": area["name_en"], "name_ar": area["name_ar"],
+            "lat": area["latitude"], "lon": area["longitude"],
+            "infra_quality": float(infrastructure["quality_score"]),
+            "drainage": infrastructure["drainage_capacity_class"].replace("_", " ").capitalize(),
+            "rain_mm_h": float(rainfall["max_precipitation_mm_3h"]),
+            "rain_source": f"{rainfall.get('provider', '?')} ({rainfall.get('source_type', '?')})",
+            "forecast_timestamp": rainfall.get("forecast_timestamp"),
+            "fallback_reason": rainfall.get("fallback_reason"),
+            "bottlenecks": infrastructure.get("known_bottlenecks", []),
+            "critical_facilities": infrastructure.get("critical_facilities", []),
+            "disclaimer": infrastructure.get("disclaimer"),
+        })
+    if not areas:
+        raise api_client.ApiError("No pilot areas were returned.")
+    return areas
 
 
 def load_scenarios():
-    try:
-        s = api_client.scenarios()
-        if isinstance(s, dict):
-            s = s.get("scenarios", list(s))
-        names = [x if isinstance(x, str) else (x.get("scenario_id") or x.get("name") or x.get("scenario_name") or x.get("id")) for x in s]
-        names = [n for n in names if n]
-        return names or DEFAULT_SCENARIOS
-    except Exception:
-        return DEFAULT_SCENARIOS
+    return [scenario["scenario_id"] for scenario in api_client.scenarios()]
 
 
 def load_resources():
-    """Shape of /operations/resources is unconfirmed, so accept common field names and fall back if unusable."""
-    try:
-        data = api_client.resources()
-        if isinstance(data, dict):
-            data = data.get("resources", [])
-        out = []
-        for r in data:
-            out.append({"resource_id": r["resource_id"], "name": r.get("name") or r["resource_id"].replace("_", " ").title(),
-                        "type": r.get("resource_type") or r.get("type") or "unknown",
-                        "lat": r.get("latitude", r.get("lat")), "lon": r.get("longitude", r.get("lon")),
-                        "status": r.get("status", "available")})
-        if out and all(x["lat"] is not None and x["lon"] is not None for x in out):
-            return out
-    except Exception:
-        pass
-    return [dict(r) for r in RESOURCES]
-
+    return [
+        {"resource_id": unit["resource_id"], "name": unit["name"], "type": unit["resource_type"],
+         "lat": unit["latitude"], "lon": unit["longitude"], "status": unit["status"]}
+        for unit in api_client.resources()
+    ]
 
 
 def rain_score(mm):
@@ -90,9 +53,9 @@ def rain_score(mm):
 def calc_risk(mm, quality):
     sr = rain_score(mm)
     rain_part, infra_part = 0.55 * sr, 0.45 * (100 - quality)
-    score = 0.0 if mm < 1 else rain_part + infra_part
+    score = round(rain_part + infra_part, 2)
     sev = "Low" if mm < 1 or score < 35 else "Moderate" if score < 65 else "Critical"
-    return {"score": round(score, 1), "severity": sev, "rain_part": round(rain_part, 1),
+    return {"score": score, "severity": sev, "rain_part": round(rain_part, 1),
             "infra_part": round(infra_part, 1), "rain_score": sr}
 
 

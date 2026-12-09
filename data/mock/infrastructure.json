@@ -1,0 +1,56 @@
+{
+  "_meta": {
+    "description": "Synthetic drainage infrastructure profiles calibrated for the SARF AI demo. quality_score is Q_i in R = 0.55*S_r + 0.45*(100 - Q_i).",
+    "is_mock": true,
+    "data_source": "SARF AI Synthetic Calibration Profile"
+  },
+  "profiles": [
+    {
+      "area_id": "smouha",
+      "quality_score": 10,
+      "drainage_capacity_class": "very_poor",
+      "known_bottlenecks": [
+        "Undersized storm drains around Victor Emmanuel Square",
+        "Low-lying underpass approach collects runoff",
+        "Frequent drain-inlet clogging from street debris"
+      ],
+      "critical_facilities": [
+        "Smouha residential blocks",
+        "Commercial frontage on Fawzy Moaz Street"
+      ],
+      "is_mock": true,
+      "data_source": "SARF AI Synthetic Calibration Profile",
+      "disclaimer": "Simulated value for hackathon demonstration only. Not an official Alexandria Sanitation & Drainage Company measurement."
+    },
+    {
+      "area_id": "sporting",
+      "quality_score": 75,
+      "drainage_capacity_class": "good",
+      "known_bottlenecks": [
+        "Minor ponding at Sporting tram station crossing"
+      ],
+      "critical_facilities": [
+        "Alexandria Sporting Club",
+        "Sporting tram station"
+      ],
+      "is_mock": true,
+      "data_source": "SARF AI Synthetic Calibration Profile",
+      "disclaimer": "Simulated value for hackathon demonstration only. Not an official Alexandria Sanitation & Drainage Company measurement."
+    },
+    {
+      "area_id": "raml",
+      "quality_score": 55,
+      "drainage_capacity_class": "fair",
+      "known_bottlenecks": [
+        "Hospital access road dips below adjacent street level",
+        "Older combined sewer segments near Wingat"
+      ],
+      "critical_facilities": [
+        "Raml Children's Hospital"
+      ],
+      "is_mock": true,
+      "data_source": "SARF AI Synthetic Calibration Profile",
+      "disclaimer": "Simulated value for hackathon demonstration only. Not an official Alexandria Sanitation & Drainage Company measurement."
+    }
+  ]
+}

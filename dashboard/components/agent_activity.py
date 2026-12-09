@@ -1,7 +1,7 @@
 import streamlit as st
 
 NAMES = {"weather_risk_agent": "Weather & Risk Agent", "citizen_report_agent": "Citizen Report Agent",
-         "vision_agent": "Vision Agent", "planning_agent": "Planning Agent", "verify_plan": "Plan Verifier"}
+         "vision_agent": "Vision Agent", "planning_agent": "Planning Agent", "verify_plan": "Plan Verifier", "verification_layer": "Plan Verifier"}
 
 
 def render(run, health):
@@ -16,12 +16,12 @@ def render(run, health):
         st.info("No run for this scenario yet. Press **Run assessment**.")
         return
     for log in run.get("agent_logs", []):
-        st.markdown(f"🟢 **{NAMES.get(log['agent_name'], log['agent_name'])}** ({log['stage'].replace('_', ' ')})  \n"
-                    f"<span class='muted'>{log['message']}</span>", unsafe_allow_html=True)
-    for name in ("citizen_report_agent", "vision_agent"):
-        if not any(l["agent_name"] == name for l in run.get("agent_logs", [])):
-            st.markdown(f"⚪ **{NAMES[name]}**: not part of this run  \n"
-                        "<span class='muted'>Reports are processed when they are submitted.</span>", unsafe_allow_html=True)
+        label = NAMES.get(log["agent_name"], log["agent_name"])
+        stage = log["stage"].replace("_", " ")
+        st.markdown(f"**{label}** ({stage})")
+        st.caption(log["message"])
+    if not any(log["agent_name"] in {"citizen_report_agent", "vision_agent"} for log in run.get("agent_logs", [])):
+        st.caption("Reports and photos are processed at intake. Planning can reuse saved evidence.")
     for e in run.get("errors", []):
         st.error(str(e))
     if run.get("used_stub_components"):

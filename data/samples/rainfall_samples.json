@@ -1,0 +1,37 @@
+{
+  "_meta": {
+    "description": "Offline fallback rainfall samples (Open-Meteo-like hourly shape) used automatically when the live API is unreachable. Values mirror the flagship demo storm so the narrative survives a Wi-Fi outage.",
+    "is_mock": true,
+    "data_source": "SARF AI Offline Rainfall Samples",
+    "units": {"precipitation": "mm", "precipitation_probability": "%"}
+  },
+  "areas": {
+    "smouha": {
+      "latitude": 31.2156,
+      "longitude": 29.9420,
+      "hourly": {
+        "time_offsets_hours": [0, 1, 2],
+        "precipitation": [3.5, 5.0, 4.2],
+        "precipitation_probability": [80, 90, 85]
+      }
+    },
+    "sporting": {
+      "latitude": 31.2235,
+      "longitude": 29.9362,
+      "hourly": {
+        "time_offsets_hours": [0, 1, 2],
+        "precipitation": [6.0, 10.0, 7.5],
+        "precipitation_probability": [85, 95, 90]
+      }
+    },
+    "raml": {
+      "latitude": 31.2319,
+      "longitude": 29.9575,
+      "hourly": {
+        "time_offsets_hours": [0, 1, 2],
+        "precipitation": [1.2, 2.0, 1.4],
+        "precipitation_probability": [60, 70, 65]
+      }
+    }
+  }
+}

@@ -16,16 +16,23 @@ def render(areas, risks, resources, plan, reports):
 
     m = folium.Map(location=[31.2150, 29.9390], zoom_start=15, tiles="OpenStreetMap")
     reported = {it["report"].get("area_id") for it in reports}
+    corroborated = {
+        it["report"].get("area_id") for it in reports
+        if (it.get("vision_assessment") or {}).get("resulting_status") == "verified_incident"
+    }
     for a in areas:
         r = risks[a["area_id"]]
         tip = f"{a['name_en']}: {r['severity']} ({r['score']:.0f}) | {a['rain_mm_h']:.1f} mm/h | drainage {a['drainage']}"
         folium.CircleMarker([a["lat"], a["lon"]], radius=16, color=COLORS[r["severity"]], fill=True,
                             fill_opacity=0.45, tooltip=tip).add_to(m)
         if a["area_id"] in reported:
-            folium.Marker([a["lat"], a["lon"]], tooltip="Citizen report received (unverified)",
+            label = "Photo-corroborated incident" if a["area_id"] in corroborated else "Citizen report (unverified)"
+            folium.Marker([a["lat"], a["lon"]], tooltip=label,
                           icon=folium.Icon(color="orange", icon="exclamation-sign")).add_to(m)
-    # A rejected plan is not going to happen, so it must not draw routes on the map.
-    live_plan = plan if (plan or {}).get("approval_status") in ("pending_approval", "approved") else None
+    live_plan = plan if (
+        plan and plan.get("verification_passed")
+        and plan.get("approval_status") in ("pending_approval", "approved")
+    ) else None
     assigned = {x["resource_id"]: x for x in (live_plan or {}).get("assignments", [])}
     by_area = {a["area_id"]: a for a in areas}
     road_routes = straight_routes = 0

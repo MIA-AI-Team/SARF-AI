@@ -14,7 +14,7 @@ The backend is **optional**. With no API running, the dashboard uses the built-i
 
 dashboard (must be run from inside dashboard/)
 cd dashboard
-pip install -r requirements.txt
+pip install -r ../requirements.txt
 streamlit run app.py
 ```
 
@@ -90,7 +90,7 @@ POST /operations/assess {"scenario": ...}
         ├─ weather_result.predictions  ──►  area cards (official risk replaces preview)
         ├─ planning_result             ──►  Response plan tab, map lines, "Plan" box
         └─ agent_logs / errors / used_stub_components  ──►  Agent activity tab
-        
+
 User sends a report  ──►  POST /reports  ──►  assessment is re-run automatically
 User presses Approve/Reject  ──►  POST /operations/plans/{plan_id}/decision
 User presses Reset demo  ──►  POST /operations/reset
@@ -229,15 +229,15 @@ The dashboard reads backend responses, so teammates integrate by returning the f
   | :--- | :--- |
   | Water visible | `water_visible`, `water_detected`, `water_present`, `water_accumulation_detected`, `flooding_visible` |
   | Confidence (0 to 1) | `confidence`, `confidence_score` |
-  | Severity | `severity_estimate`, `severity`, `water_severity`, `water_depth_category`, `depth_category` |
-  | Evidence text | `evidence`, `evidence_text`, `explanation`, `rationale`, `summary_en` |
-  | Review warning | `needs_human_review`, `uncertain` |
+  | Severity | `visual_severity`, `estimated_depth_category`, `severity_estimate`, `severity`, `water_severity`, `water_depth_category`, `depth_category` |
+  | Evidence text | `scene_summary_en`, `evidence`, `evidence_text`, `explanation`, `rationale`, `summary_en` |
+  | Review warning | `photo_plausibility == "uncertain"`, `needs_human_review`, `uncertain` |
 - Photos arrive as `image_base64` with `image_mime_type` (`image/jpeg` or `image/png`).
 
 ### 4.3 Gamal: allocator and verifier
 
 - Return the plan object in Section 3. Keep `approval_status` as `pending_approval` when you create a plan.
-- Set `verification_passed` to `false` and fill `verification_errors` whenever a check fails. The dashboard then disables Approve/Reject.
+- Set `verification_passed` to `false` and fill `verification_errors` whenever a check fails. The dashboard disables Approve and allows the operator to reject a failed proposal.
 - `unassigned_tasks[]` should preferably be objects with `task_id` and `reason`. The dashboard will show the reason next to the area name.
 - Each `assignment` needs a `resource_id` that exists in `/operations/resources`, otherwise the unit name shows as the raw id.
 - `routing_method` and `rationale` are displayed on each assignment card.
@@ -270,7 +270,7 @@ The dashboard reads backend responses, so teammates integrate by returning the f
 | Symptom | Likely cause |
 | :--- | :--- |
 | Red banner "Backend unreachable" | Backend not running, or wrong `SARF_API_URL` |
-| Sidebar says "built-in sample (API unreachable)" | Same as above; the page shows sample areas only |
+| The dashboard reports that the backend is unreachable | Same as above; the page shows sample areas only |
 | Cards all Low, rainfall around 0.3 mm/h | You are on the live forecast and it is dry. Switch to a demo scenario. |
 | "Plan" box says "Not run" after changing the scenario | Expected. Press **Run assessment** again. |
 | Approve/Reject greyed out | Plan already decided, or verification failed. Press **Reset demo**, then run again. |
