@@ -7,6 +7,7 @@ import base64
 import pytest
 from fastapi.testclient import TestClient
 
+from backend.app.agents import vision_agent
 from backend.app.main import app
 from backend.app.schemas import FinalResponsePlan, PlanApprovalStatus
 from backend.app.services.state_store import get_session_store
@@ -83,7 +84,17 @@ def test_weather_endpoints_and_route_precedence(client: TestClient) -> None:
     assert client.get("/weather?scenario=does_not_exist").status_code == 404
 
 
-def test_reports_json_and_multipart_upload(client: TestClient) -> None:
+def test_reports_json_and_multipart_upload(client: TestClient, monkeypatch) -> None:
+    async def fixture_vision(*args, **kwargs):
+        return {
+            "water_accumulation_detected": True,
+            "photo_plausibility": "plausible",
+            "scene_summary_en": "Fixture shows floodwater on the road.",
+            "confidence": 0.9,
+            "corroborates_text_report": True,
+        }
+
+    monkeypatch.setattr(vision_agent, "generate_json", fixture_vision)
     # 1. Primary JSON + base64 contract
     r1 = client.post(
         "/reports",

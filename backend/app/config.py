@@ -41,7 +41,7 @@ class Settings(BaseSettings):
 
     # Gemini (consumed by llm_service.py)
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.8-flash"
 
     @property
     def mock_dir(self) -> Path:

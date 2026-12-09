@@ -14,16 +14,16 @@
 
 | Layer / Component | Status | Details |
 | :--- | :--- | :--- |
-| FastAPI app, CORS (`localhost:8501`), `/api/v1` aliases, `pytest` suite | **Real (Live)** | 20 passing tests (`19` offline + `1` live Open-Meteo) |
+| FastAPI app, CORS (localhost:8501) and /api/v1 aliases | **Implemented** | See /health and the offline test suite. |
 | All 9 shared Pydantic v2 schemas & LangGraph `SARFGraphState` | **Real (Live)** | `backend/app/schemas/` — Python 3.10 compatible |
 | Open-Meteo 3-hour precipitation service + automatic offline fallback | **Real (Live)** | `backend/app/services/weather_service.py` |
 | Pilot area registry, Arabic alias matcher, Haversine & optional OSRM | **Real (Live)** | `backend/app/services/map_service.py` (no external geocoder) |
 | In-memory demo session store & one-click reset | **Real (Live)** | `backend/app/services/state_store.py` (`POST /operations/reset`) |
 | Areas, drainage profiles, 3-unit fleet, demo scenarios & rainfall samples | **Mock Data** | `data/mock/*.json` & `data/samples/rainfall_samples.json` — every infrastructure & resource record carries `is_mock: true`, `data_source`, and `disclaimer` |
-| Risk engine & LangGraph workflow | **Auto-Bind Stub** | Stubbed in `backend/app/api/deps.py`; auto-switches when `backend/app/core/risk_engine.py` (`evaluate_city_risk`) and `backend/app/graph/workflow.py` (`run_sarf_workflow`) are added |
-| Citizen Report & Vision Gemini agents  | **Auto-Bind Stub** | Stubbed in `backend/app/api/deps.py`; auto-switches when `backend/app/agents/citizen_report_agent.py` (`analyze_citizen_report`) and `backend/app/agents/vision_agent.py` (`analyze_flood_image`) are added |
-| Resource allocator & verifier  | **Auto-Bind Stub** | Stubbed in `backend/app/api/deps.py`; auto-switches when `backend/app/agents/planning_agent.py` (`build_verified_plan(*, weather_result, reports, vision_assessments, resources, map_service, scenario_name=None)`) is added |
-| Streamlit operations dashboard | **Consumes API** | Connects to `http://127.0.0.1:8000` (or `/api/v1/...`); check `GET /health` → `integration_modes` to see live vs. stub status |
+| Risk engine & LangGraph workflow | **Implemented** | Computes susceptibility and orchestrates report and photo evidence, planning, and verification. |
+| Citizen Report & Vision Gemini agents | **Implemented** | Uses Gemini when configured. Offline text is marked for human review and photo evidence stays unverified. |
+| Resource allocator & verifier | **Implemented** | Ranks tasks, allocates compatible mock resources, and blocks invalid approvals. |
+| Streamlit operations dashboard | **Implemented** | Connects to the local FastAPI service or a labelled built-in simulation. |
 
 ---
 
@@ -44,15 +44,26 @@ uvicorn backend.app.main:app --reload --port 8000
 - Interactive Swagger UI: `http://127.0.0.1:8000/docs`
 - Health & live/stub status: `http://127.0.0.1:8000/health`
 
-### 3. Run the Test Suite
+### 3. Run the dashboard
+
+From a second terminal in the same environment:
+
 ```bash
-# Offline acceptance suite (19 tests — no internet or API keys required)
+cd dashboard
+streamlit run app.py
+```
+
+Set `SARF_API_MODE=live` in the environment to require FastAPI for the demo. In the example `.env` file, set `GEMINI_API_KEY` with your own Gemini credential to enable live text and photo analysis. The default `GEMINI_MODEL` is `gemini-3.8-flash`.
+
+### 4. Run the test suite
+```bash
+# Offline acceptance suite
 pytest -v -m "not live"
 
 # Live Open-Meteo network smoke test (1 test)
 pytest -v -m "live"
 
-# Full test suite (all 20 tests)
+# Full test suite
 pytest -v
 ```
 
