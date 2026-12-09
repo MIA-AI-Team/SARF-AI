@@ -107,6 +107,9 @@ st.title("SARF AI")
 st.caption("Flood assessment and emergency resource planning, eastern Alexandria pilot")
 st.markdown("<div class='banner'>Infrastructure, resources and demo rainfall are simulated, not official municipal "
             "measurements. Risk is flood susceptibility, not a confirmed flood.</div>", unsafe_allow_html=True)
+if api_client.using_mock():
+    st.info(f"Running on the built-in mock backend (no API found at {api_client.BASE}). Everything shown is simulated "
+            "and lives only in this dashboard process. It switches to the real backend automatically once that is running.")
 if health is None:
     st.error(f"Backend unreachable at {api_client.BASE}. Start it with: uvicorn backend.app.main:app --port 8000")
 if st.session_state.notice:

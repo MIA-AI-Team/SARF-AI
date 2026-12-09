@@ -1,7 +1,7 @@
 import streamlit as st
 
 NAMES = {"weather_risk_agent": "Weather & Risk Agent", "citizen_report_agent": "Citizen Report Agent",
-         "vision_agent": "Vision Agent", "planning_agent": "Planning Agent"}
+         "vision_agent": "Vision Agent", "planning_agent": "Planning Agent", "verify_plan": "Plan Verifier"}
 
 
 def render(run, health):

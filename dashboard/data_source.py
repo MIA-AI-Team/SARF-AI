@@ -53,7 +53,7 @@ def load_scenarios():
         s = api_client.scenarios()
         if isinstance(s, dict):
             s = s.get("scenarios", list(s))
-        names = [x if isinstance(x, str) else (x.get("name") or x.get("scenario_name") or x.get("id")) for x in s]
+        names = [x if isinstance(x, str) else (x.get("scenario_id") or x.get("name") or x.get("scenario_name") or x.get("id")) for x in s]
         names = [n for n in names if n]
         return names or DEFAULT_SCENARIOS
     except Exception:
@@ -102,8 +102,12 @@ def risks_from_run(run):
     try:
         for p in run["weather_result"]["predictions"]:
             rs, q = p["rainfall_score"], p["infrastructure_quality_score"]
+            fac = p.get("critical_facilities") or []
+            fac = [f if isinstance(f, str) else (f.get("name_en") or f.get("name") or f.get("facility_id") or "") for f in fac]
             out[p["area_id"]] = {"score": p["risk_score"], "severity": p["severity"],
-                                 "rain_part": round(0.55 * rs, 1), "infra_part": round(0.45 * (100 - q), 1), "rain_score": rs}
+                                 "rain_part": round(0.55 * rs, 1), "infra_part": round(0.45 * (100 - q), 1), "rain_score": rs,
+                                 "priority": p.get("recommended_priority_score"), "exposure_bonus": p.get("exposure_bonus") or 0,
+                                 "facilities": [f for f in fac if f]}
     except Exception:
         return {}
     return out

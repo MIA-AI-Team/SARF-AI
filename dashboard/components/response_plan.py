@@ -20,8 +20,11 @@ def render(areas, resources, plan):
         st.error(str(e))
     st.markdown(f"**Plan status:** {STATUS_TEXT.get(status, status)}")
     st.caption(plan.get("summary", ""))
+    if status == "rejected":
+        st.info("This plan was rejected. No units were reserved and the map no longer shows its routes. "
+                "Press **Run assessment** to generate a new plan.")
 
-    st.subheader("Proposed actions")
+    st.subheader("Rejected actions (not dispatched)" if status == "rejected" else "Proposed actions")
     for a in plan.get("assignments", []):
         t = tasks.get(a["task_id"], {})
         r = res.get(a["resource_id"], {})

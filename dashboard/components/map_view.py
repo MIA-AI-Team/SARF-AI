@@ -22,7 +22,9 @@ def render(areas, risks, resources, plan, reports):
         if a["area_id"] in reported:
             folium.Marker([a["lat"], a["lon"]], tooltip="Citizen report received (unverified)",
                           icon=folium.Icon(color="orange", icon="exclamation-sign")).add_to(m)
-    assigned = {x["resource_id"]: x for x in (plan or {}).get("assignments", [])}
+    # A rejected plan is not going to happen, so it must not draw routes on the map.
+    live_plan = plan if (plan or {}).get("approval_status") in ("pending_approval", "approved") else None
+    assigned = {x["resource_id"]: x for x in (live_plan or {}).get("assignments", [])}
     by_area = {a["area_id"]: a for a in areas}
     for res in resources:
         folium.Marker([res["lat"], res["lon"]], tooltip=f"{res['name']} ({res['status']}, simulated)",
@@ -31,6 +33,6 @@ def render(areas, risks, resources, plan, reports):
         if res["resource_id"] in assigned:
             dest = by_area[assigned[res["resource_id"]]["area_id"]]
             folium.PolyLine([[res["lat"], res["lon"]], [dest["lat"], dest["lon"]]], color="#0F6C7A",
-                            weight=3, dash_array="8", tooltip="Proposed assignment (straight line)").add_to(m)
+                            weight=3, dash_array="8", tooltip="Approved assignment (straight line)" if plan.get("approval_status") == "approved" else "Proposed assignment, pending approval (straight line)").add_to(m)
     st_folium(m, height=460, use_container_width=True, returned_objects=[])
     st.caption("Area markers are approximate, not surveyed flood points. Routes are straight-line estimates until OSRM is connected.")

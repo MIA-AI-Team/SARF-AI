@@ -58,7 +58,38 @@ def render(areas, on_sent):
             if r.get("needs_human_review"):
                 st.warning("Flagged for human review.")
             if it.get("vision_assessment"):
-                with st.expander("Photo assessment"):
-                    st.json(it["vision_assessment"])
+                _vision_card(it["vision_assessment"])
             st.caption(f"Status: {r['status'].replace('_', ' ')}"
                        + (" | produced by a stub module" if it.get("used_stub") else ""))
+
+
+def _pick(d, *keys):
+    for k in keys:
+        if d.get(k) is not None:
+            return d[k]
+    return None
+
+
+def _vision_card(v):
+    """Field names are tolerant: the first matching alias wins; anything unrecognised stays in the raw JSON expander."""
+    water = _pick(v, "water_visible", "water_detected", "water_present", "water_accumulation_detected", "flooding_visible")
+    conf = _pick(v, "confidence", "confidence_score")
+    sev = _pick(v, "severity_estimate", "severity", "water_severity")
+    depth = _pick(v, "water_depth_category", "depth_category")
+    evidence = _pick(v, "evidence", "evidence_text", "explanation", "rationale", "summary_en")
+    review = bool(_pick(v, "needs_human_review", "uncertain"))
+    with st.container(border=True):
+        st.markdown("**Photo assessment**")
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Water visible", "Unknown" if water is None else ("Yes" if water else "No"))
+        c2.metric("Confidence", f"{float(conf):.0%}" if isinstance(conf, (int, float)) else "n/a")
+        c3.metric("Severity", str(sev or depth or "n/a").replace("_", " ").capitalize())
+        if isinstance(conf, (int, float)):
+            st.progress(min(max(float(conf), 0.0), 1.0))
+        if evidence:
+            st.markdown(f"<span class='muted'>{evidence}</span>", unsafe_allow_html=True)
+        if review:
+            st.warning("Photo assessment is uncertain. Needs human review.")
+        st.caption("AI estimate from the photo. Not a verified incident.")
+        with st.expander("Raw model output"):
+            st.json(v)
