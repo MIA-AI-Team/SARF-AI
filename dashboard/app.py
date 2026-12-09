@@ -130,6 +130,24 @@ stat(m3, "Plan", plan_label.get(plan.get("approval_status"), plan.get("approval_
 m4.button("Run assessment", type="primary", on_click=run_assessment, use_container_width=True)
 
 risk_cards.render(areas, risks)
+
+
+def callout(areas, risks):
+    """Shown when the riskiest area is not the one with the most rain: infrastructure changed the outcome."""
+    rainy = max(areas, key=lambda a: a["rain_mm_h"])
+    top = max(areas, key=lambda a: risks[a["area_id"]]["score"])
+    rt, rr = risks[top["area_id"]], risks[rainy["area_id"]]
+    if top["area_id"] == rainy["area_id"] or top["rain_mm_h"] >= rainy["rain_mm_h"] or rt["score"] <= rr["score"] or rt["severity"] == "Low":
+        return None
+    return (f"<b>{top['name_en']}</b> is {rt['severity']} ({rt['score']:.0f}) with {top['rain_mm_h']:.1f} mm/h, "
+            f"while <b>{rainy['name_en']}</b> gets more rain ({rainy['rain_mm_h']:.1f} mm/h) but is {rr['severity']} "
+            f"({rr['score']:.0f}). Drainage quality {top['infra_quality']:.0f}/100 vs {rainy['infra_quality']:.0f}/100: "
+            f"rainfall alone does not decide severity.")
+
+
+note = callout(areas, risks)
+if note:
+    st.markdown(f"<div class='banner' style='background:#E3F1F3;border-left-color:#0F6C7A'>{note}</div>", unsafe_allow_html=True)
 st.write("")
 
 t_map, t_reports, t_plan, t_agents = st.tabs(["Map", "Citizen reports", "Response plan", "Agent activity"])
