@@ -1,4 +1,4 @@
-"""Built-in stand-in for the FastAPI backend (Hana + Esraa + Hofy + Gamal).
+"""Built-in stand-in for the FastAPI backend.
 
 Used by api_client.py ONLY when the real backend is unreachable (or SARF_API_MODE=mock).
 It returns the same JSON shapes as the agreed contract, so the dashboard code never knows the difference.

@@ -1,11 +1,11 @@
-"""Thin client for Hana's FastAPI (endpoints from her README). Returns raw JSON.
+"""Thin client for  FastAPI (endpoints from her README). Returns raw JSON.
 Field mapping into the dashboard happens in data_source.py.
 
 Backend selection (env var SARF_API_MODE):
   auto (default)  use the real API when /health answers, otherwise the built-in mock_backend.py
   live            always use the real API (errors are shown, no mock)
   mock            always use mock_backend.py
-So the dashboard runs without Hana's backend, and switches to it by itself once it is running.
+So the dashboard runs without  backend, and switches to it by itself once it is running.
 """
 import os
 import time

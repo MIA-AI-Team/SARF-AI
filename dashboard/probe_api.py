@@ -1,4 +1,4 @@
-"""Run with Hana's server up:  python probe_api.py
+"""Run with  server up:  python probe_api.py
 Writes probe_output.json with real responses. Send me that file (or paste it)."""
 import json
 

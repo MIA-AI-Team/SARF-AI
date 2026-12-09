@@ -1,4 +1,4 @@
-"""Dashboard data layer: reads Hana's API (shapes confirmed from probe_output.json).
+"""Dashboard data layer: reads  API (shapes confirmed from probe_output.json).
 Risk cards use the API's own risk scores once an assessment has run; calc_risk() is only a preview
 (same formula) so cards show something before the first run."""
 import api_client
@@ -42,7 +42,7 @@ def load_areas(scenario=None):
                 "disclaimer": inf.get("disclaimer"),
             })
         if areas:
-            return areas, "Hana's API"
+            return areas, "API-provided data"
     except Exception:
         pass
     return [dict(a) for a in AREAS], "built-in sample (API unreachable)"
