@@ -153,3 +153,42 @@ SARF-AI/
     ├── test_schemas.py
     └── test_services.py
 ```
+
+---
+
+## Citizen Report & Vision Agents (Hofy)
+
+The Citizen Report and Vision agents are implemented in:
+
+- `backend/app/agents/citizen_report_agent.py` — extracts structured facts from Egyptian Arabic / English citizen reports and validates them against `CitizenReport`.
+- `backend/app/agents/vision_agent.py` — assesses uploaded photos and returns `VisionAssessment`.
+- `backend/app/services/llm_service.py` — shared asynchronous Gemini REST client.
+
+The agents are auto-discovered by `backend/app/api/deps.py`; the existing `/reports`
+and `/reports/upload` API contracts do not need to change. Area IDs continue to come
+from the backend `MapService` alias matcher, not from an LLM-generated guess.
+
+### Gemini configuration
+
+Set these values in the local `.env` file (never commit the key):
+
+```env
+GEMINI_API_KEY=AQ.Ab8RN6KBerfLU5ff8UKQC9mjJnfrJ0yt-Y5rRjz-jKRaLBcCOQ
+GEMINI_MODEL=gemini-3.8-flash
+```
+
+The Gemini client uses the existing `httpx` dependency, so no additional package is
+required. If the key is absent or Gemini is unavailable, report extraction uses a
+conservative offline fallback. The image agent returns a clearly labelled
+`[MOCK ONLY - NOT REAL IMAGE ANALYSIS]` assessment to preserve the hackathon's
+no-key demo path. **That mock result is not visual evidence and must not be used
+for real-world emergency dispatch.** Invalid or unsupported images are marked
+uncertain and require human review.
+
+### Hofy agent tests
+
+```bash
+pytest -q tests/test_hofy_agents.py
+```
+
+The tests mock Gemini responses and do not require a network connection or API key.
