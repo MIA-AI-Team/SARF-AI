@@ -12,6 +12,7 @@ import pytest
 
 DASH = Path(__file__).resolve().parents[1] / "dashboard"
 os.environ["SARF_API_MODE"] = "mock"
+os.environ["OSRM_ENABLED"] = "false"  # tests never touch the network (set before import so .env cannot enable it)
 sys.path.insert(0, str(DASH))
 
 pytest.importorskip("streamlit")
@@ -20,6 +21,7 @@ from streamlit.testing.v1 import AppTest  # noqa: E402
 import api_client  # noqa: E402
 import data_source as ds  # noqa: E402
 import mock_backend  # noqa: E402
+import routing  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -64,12 +66,9 @@ def test_assess_produces_verified_pending_plan():
 
 
 def test_infrastructure_callout_shown_when_it_changes_the_outcome():
-    areas = [{"area_id": "a", "name_en": "A", "rain_mm_h": 5.0, "infra_quality": 10.0},
-             {"area_id": "b", "name_en": "B", "rain_mm_h": 10.0, "infra_quality": 75.0}]
     at = _app()
     # default demo scenario is expected to be the Smouha-vs-Sporting case
     assert "rainfall alone does not decide severity" in _html(at)
-    del areas
 
 
 def test_approve_and_reject():
@@ -93,3 +92,73 @@ def test_reset_clears_reports_and_run():
     at = _click(_click(_app(), "Run assessment"), "Reset demo")
     assert at.session_state["run"] is None
     assert api_client.reports() == []
+
+
+# ---- OSRM routing (network mocked) ----
+class _Resp:
+    def __init__(self, data, ok=True):
+        self._d, self._ok = data, ok
+
+    def raise_for_status(self):
+        if not self._ok:
+            import requests
+            raise requests.HTTPError("boom")
+
+    def json(self):
+        return self._d
+
+
+OSRM_OK = {"code": "Ok", "routes": [{"distance": 2300.0, "duration": 360.0,
+                                      "geometry": {"coordinates": [[29.95, 31.205], [29.94, 31.21], [29.942, 31.2156]]}}]}
+
+
+@pytest.fixture
+def osrm_on(monkeypatch):
+    monkeypatch.setenv("OSRM_ENABLED", "true")
+    routing._cache.clear()
+    yield
+    routing._cache.clear()
+
+
+def test_route_disabled_returns_none():
+    assert routing.route(31.2, 29.95, 31.21, 29.94) is None
+
+
+def test_route_parses_osrm_and_swaps_lonlat(osrm_on, monkeypatch):
+    seen = {}
+
+    def fake_get(url, **kw):
+        seen["url"] = url
+        return _Resp(OSRM_OK)
+
+    monkeypatch.setattr(routing.requests, "get", fake_get)
+    r = routing.route(31.205, 29.95, 31.2156, 29.942)
+    assert r["km"] == 2.3 and r["minutes"] == 6.0
+    assert r["points"][0] == [31.205, 29.95]  # [lat, lon] for folium
+    assert "29.95,31.205;29.942,31.2156" in seen["url"]  # OSRM wants lon,lat
+
+
+def test_route_failure_falls_back_and_is_cached(osrm_on, monkeypatch):
+    import requests
+    calls = []
+
+    def boom(url, **kw):
+        calls.append(url)
+        raise requests.ConnectionError("offline")
+
+    monkeypatch.setattr(routing.requests, "get", boom)
+    assert routing.route(31.1, 29.9, 31.2, 29.9) is None
+    assert routing.route(31.1, 29.9, 31.2, 29.9) is None
+    assert len(calls) == 1  # failure remembered, not retried every rerun
+
+
+def test_route_bad_payload_returns_none(osrm_on, monkeypatch):
+    monkeypatch.setattr(routing.requests, "get", lambda *a, **k: _Resp({"code": "NoRoute", "routes": []}))
+    assert routing.route(31.1, 29.9, 31.2, 29.9) is None
+
+
+def test_map_renders_with_osrm_routes(osrm_on, monkeypatch):
+    monkeypatch.setattr(routing.requests, "get", lambda *a, **k: _Resp(OSRM_OK))
+    at = _click(_app(), "Run assessment")
+    assert not at.exception
+    assert any("OSRM road routes" in c.value for c in at.caption)

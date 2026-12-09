@@ -11,10 +11,8 @@ The dashboard contains **no business logic**. It does not calculate the official
 The backend is **optional**. With no API running, the dashboard uses the built-in `mock_backend.py` (same response shapes as the contract below) and shows a blue "built-in mock backend" banner. When the real FastAPI backend is running on port 8000, the dashboard detects it by itself (re-checked every 5 seconds) and uses it. No code change is needed on merge.
 
 ```bash
-# Terminal 1 (optional): real backend, from repo root
-uvicorn backend.app.main:app --port 8000
 
-# Terminal 2: dashboard (must be run from inside dashboard/)
+dashboard (must be run from inside dashboard/)
 cd dashboard
 pip install -r requirements.txt
 streamlit run app.py
@@ -22,10 +20,25 @@ streamlit run app.py
 
 Open `http://localhost:8501`.
 
+For the real demo, start with `SARF_API_MODE=live` so a dead backend shows an error instead of silently falling back to mock data.
+
+### Tests
+
+```bash
+# from repo root; forces the built-in mock backend and turns OSRM off, so no backend, keys or network are needed
+pytest tests/test_dashboard.py
+```
+
+The smoke test loads the page, runs an assessment, approves and rejects a plan, resets, submits a photo report (vision card), checks the infrastructure callout, and tests `routing.py` with a mocked OSRM.
+
 | Setting | How | Default |
 | :--- | :--- | :--- |
 | Backend address | environment variable `SARF_API_URL` | `http://127.0.0.1:8000` |
 | Backend selection | environment variable `SARF_API_MODE`: `auto` (real API if it answers `/health`, else mock), `live` (real API only, errors are shown), `mock` (always mock) | `auto` |
+| OSRM server | environment variable `OSRM_BASE_URL` | `https://router.project-osrm.org` (public demo server, fair use only) |
+| OSRM on/off | `OSRM_ENABLED` (`true`/`false`): `false` always draws straight lines (offline demos, tests) | `false` |
+| OSRM timeout | `OSRM_TIMEOUT_SECONDS` | `2.5` |
+| `.env` | The dashboard reads the same `.env` as the backend (repo root, then `dashboard/`). Real environment variables win over `.env`. | none |
 | Theme | `dashboard/.streamlit/config.toml` (light theme) | Only read when Streamlit is started from inside `dashboard/` |
 
 The backend CORS allows `http://localhost:8501`. If you run Streamlit on another port, add it to the backend CORS settings.
@@ -49,15 +62,16 @@ This calls every endpoint the dashboard uses once and writes the real responses 
 dashboard/
 ├── app.py                    # Page layout, sidebar, session state, button callbacks
 ├── api_client.py             # One function per backend endpoint. Real API, or mock_backend if it is down.
+├── routing.py                # Optional OSRM road routes for the map (display only, falls back to straight lines)
 ├── mock_backend.py           # In-process stand-in for the whole backend. Safe to delete after integration.
 ├── data_source.py            # Reads areas/weather/resources/scenarios into dashboard dicts
 ├── probe_api.py              # Calls every endpoint once, saves probe_output.json
 ├── requirements.txt
 ├── .streamlit/config.toml    # Light theme
 └── components/
-    ├── risk_cards.py         # The three area cards (severity, score, rain vs drainage bar)
-    ├── map_view.py           # OpenStreetMap: areas, report pins, units, assignment lines
-    ├── report_input.py       # Arabic report form + list of received reports
+    ├── risk_cards.py         # The three area cards (severity, score, rain vs drainage bar, response priority)
+    ├── map_view.py           # OpenStreetMap: areas, report pins, units, assignment routes (OSRM or straight line)
+    ├── report_input.py       # Arabic report form, received reports, photo assessment card
     ├── response_plan.py      # Verification, assignments, unassigned tasks, Approve/Reject
     └── agent_activity.py     # Backend module status + agent logs from the latest run
 ```
@@ -89,6 +103,9 @@ User presses Reset demo  ──►  POST /operations/reset
 - **Runs are tied to a scenario.** The dashboard stores the last run together with the scenario it was run for. If you change the scenario in the sidebar, the old run and plan are hidden until you press **Run assessment** again.
 - **Sending a report re-runs the assessment** so the plan includes the new report.
 - **Plan decisions are per plan.** Approve/Reject applies to the whole plan, not individual assignments, matching the backend API. Buttons are disabled if `verification_passed` is false or `approval_status` is not `pending_approval`.
+- **Infrastructure callout.** When the riskiest area has less rain than the rainiest area, a note under the cards says so (computed from the current numbers, nothing hardcoded). It is the demo's key moment: infrastructure, not rainfall alone, decides severity.
+- **Response priority.** If the backend returns `recommended_priority_score`, the area card shows it with the exposure bonus and the critical facilities behind it. It is what the planner ranks by and is separate from the risk score, which stays `R = 0.55·S_r + 0.45·(100 − Q_i)`.
+- **Map routes.** Each assignment line is an OSRM road route when OSRM answers (solid, tooltip shows km and minutes), otherwise a dashed straight line. This is map-only: the distances and ETAs on the plan cards always come from the backend. Failures are remembered for 30 s so an offline venue does not slow the page.
 - **Mock data is labeled.** A banner states that infrastructure, resources, and demo rainfall are simulated. When `used_stub_components` is non-empty, the dashboard also lists which modules are placeholders.
 - **Caching.** Areas and weather are cached for 60 seconds per scenario (`@st.cache_data(ttl=60)`). Reports, resources, and health are fetched fresh on every rerun.
 
@@ -155,7 +172,7 @@ Response (and each item of `GET /reports`):
 }
 ```
 
-The dashboard shows `raw_text`, the area (from `report.area_id`), `location_match.confidence`, `severity_estimate`, `road_blocked`, `water_depth_category`, `summary_en`, `status`, and a review warning when `needs_human_review` is true. `report.area_id` may be `null`; the dashboard then asks the user to choose a location. `vision_assessment`, when not null, is shown as raw JSON in an expander (see [4.2](#42-hofy-citizen-report-and-vision-agents)).
+The dashboard shows `raw_text`, the area (from `report.area_id`), `location_match.confidence`, `severity_estimate`, `road_blocked`, `water_depth_category`, `summary_en`, `status`, and a review warning when `needs_human_review` is true. `report.area_id` may be `null`; the dashboard then asks the user to choose a location. `vision_assessment`, when not null, is shown as a card (water visible, confidence, severity, evidence, review warning) with the raw JSON underneath. The card accepts several field-name aliases; see [4.2](#42-hofy-citizen-report-and-vision-agents).
 
 ### `POST /operations/assess`
 Request body: `{"scenario": "<id>"}` or `{"scenario": null}` for the live forecast. (`null` has not been verified against the backend; if it fails, the dashboard shows the error and demo scenarios still work.)
@@ -164,7 +181,7 @@ Response fields read:
 
 | Field | Used for |
 | :--- | :--- |
-| `weather_result.predictions[]` | `area_id`, `risk_score`, `severity`, `rainfall_score`, `infrastructure_quality_score` → area cards |
+| `weather_result.predictions[]` | `area_id`, `risk_score`, `severity`, `rainfall_score`, `infrastructure_quality_score` → area cards. Optional: `recommended_priority_score`, `exposure_bonus`, `critical_facilities` → response priority line |
 | `planning_result` | The plan (below) |
 | `agent_logs[]` | `agent_name`, `stage`, `message` → Agent activity tab |
 | `errors[]` | Shown as errors in Agent activity |
@@ -198,6 +215,7 @@ The dashboard reads backend responses, so teammates integrate by returning the f
 
 - `weather_result.predictions[]` must include, per area: `area_id`, `risk_score`, `severity` (`Low` / `Moderate` / `Critical`), `rainfall_score`, `infrastructure_quality_score`.
 - The area cards draw a bar splitting the score into a rainfall part (`0.55 × rainfall_score`) and a drainage-weakness part (`0.45 × (100 − infrastructure_quality_score)`). If you change the weights, update `risks_from_run()` in `data_source.py` so the bar matches.
+- Optional `recommended_priority_score`, `exposure_bonus` and `critical_facilities` (list of names or objects with `name_en`/`name`) on each prediction are shown as "Response priority 75 (+10 exposure: ...)". The line only appears when the bonus is above zero or the priority differs from the risk score.
 - `agent_logs[]` entries need `agent_name`, `stage`, `message`. Known names get friendly labels (`weather_risk_agent`, `citizen_report_agent`, `vision_agent`, `planning_agent`); other names are shown as-is. Add labels in `components/agent_activity.py` (`NAMES`).
 - Put real failures in `errors[]`; they are shown in red.
 - Leave stub names out of `used_stub_components` once the real module is bound.
@@ -205,7 +223,15 @@ The dashboard reads backend responses, so teammates integrate by returning the f
 ### 4.2 Hofy: citizen report and vision agents
 
 - Report fields the dashboard displays: `area_id`, `severity_estimate`, `road_blocked`, `water_depth_category`, `summary_en`, `needs_human_review`, `status`. Set `area_id` to `null` when the location cannot be matched.
-- **Vision output is not formatted yet.** `vision_assessment` is shown as raw JSON in an expander because no real example existed when the dashboard was built. Once your agent returns a real object, tell the dashboard owner which fields to show (suggested: water visible yes/no, confidence, evidence text, severity) and the expander becomes a proper card in `components/report_input.py`.
+- Vision output: the photo card reads the first matching field of each group below. Use these names, or an alias, and nothing in `dashboard/` changes. Anything else still appears in the "Raw model output" expander.
+
+  | Shown as | Accepted fields |
+  | :--- | :--- |
+  | Water visible | `water_visible`, `water_detected`, `water_present`, `water_accumulation_detected`, `flooding_visible` |
+  | Confidence (0 to 1) | `confidence`, `confidence_score` |
+  | Severity | `severity_estimate`, `severity`, `water_severity`, `water_depth_category`, `depth_category` |
+  | Evidence text | `evidence`, `evidence_text`, `explanation`, `rationale`, `summary_en` |
+  | Review warning | `needs_human_review`, `uncertain` |
 - Photos arrive as `image_base64` with `image_mime_type` (`image/jpeg` or `image/png`).
 
 ### 4.3 Gamal: allocator and verifier
@@ -230,7 +256,8 @@ The dashboard reads backend responses, so teammates integrate by returning the f
 | :--- | :--- |
 | Point the dashboard at another server | Set `SARF_API_URL` |
 | Add a new field to the report card | `components/report_input.py` (the block that prints `r['...']`) |
-| Show vision results properly | `components/report_input.py` (the "Photo assessment" expander) |
+| Add or rename a vision field | `_vision_card()` in `components/report_input.py` |
+| Change or disable OSRM routes | `routing.py`, or set `OSRM_ENABLED` / `OSRM_BASE_URL` / `OSRM_TIMEOUT_SECONDS` |
 | Change risk colors | `COLORS` in `components/risk_cards.py` and `components/map_view.py` |
 | Change the page styling | The `<style>` block at the top of `app.py` |
 | Add an API call | Add a function to `api_client.py`, then call it from a component or callback |
@@ -249,6 +276,8 @@ The dashboard reads backend responses, so teammates integrate by returning the f
 | Approve/Reject greyed out | Plan already decided, or verification failed. Press **Reset demo**, then run again. |
 | "Assessment failed: ... 422" | The backend rejected the request body. Check `probe_api.py` output. |
 | Text hard to read, dark top bar | Streamlit theme not applied. Start Streamlit from inside `dashboard/`, or choose Light in the Streamlit settings menu. |
+| Map lines are dashed, not solid | `OSRM_ENABLED` is not `true`, or OSRM is unreachable (offline, blocked, or timed out). Expected on venue Wi-Fi that blocks it; the plan itself is unaffected |
+| Photo card shows "Unknown" or "n/a" | The agent's field names are not in the accepted list in 4.2. Add the alias in `_vision_card()` |
 | Unit names show as ids like `pump_01` | `/operations/resources` could not be parsed, or the assignment's `resource_id` is not in the fleet |
 
 ---
@@ -284,10 +313,9 @@ Button labels you can click in a test: `Run assessment`, `Use a sample report`, 
 ## 8. Known limitations
 
 - `mock_backend.py` is a simulation written from the contract, not from the teammates' code. Its scores follow the agreed formula, but its allocator and report parser are simple stand-ins, so exact outputs (who gets which unit, severity wording) will differ from the real modules.
-- Risk, report extraction, and planning are placeholder stubs on the backend until Esraa, Hofy, and Gamal's modules are merged. The dashboard labels this on screen.
-- Map assignment lines are drawn only for plans that are pending approval or approved. A rejected plan draws no routes.
-- Map assignment lines are straight lines between a unit and the target area, not street routes.
-- `{"scenario": null}` (live forecast assessment) is unverified.
-- The vision result display is a placeholder (raw JSON).
+- Depending on which branches are merged, risk, report extraction, vision or planning may still be placeholder stubs on the backend. The Agent activity tab and the `used_stub_components` note show which.
+- Map routes use the public OSRM demo server, which is fair-use and best-effort. They are drawn only for plans that are pending approval or approved. Route length and time on the map are not the plan's ETAs.
+- `{"scenario": null}` (live forecast assessment) depends on the backend accepting null.
+- Vision field names are matched by alias (see 4.2), so a new name needs one line in `_vision_card()`.
 - Area and unit coordinates are approximate demo points, not surveyed flood locations.
 - All infrastructure and fleet data is simulated and must not be presented as official municipal data.
