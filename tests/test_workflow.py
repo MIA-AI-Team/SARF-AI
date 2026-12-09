@@ -6,21 +6,25 @@ from fastapi.testclient import TestClient
 import pytest
 
 from backend.app.agents.weather_risk_agent import run_weather_risk_node
+from backend.app.api import deps
 from backend.app.api.deps import get_integration_modes, get_orchestrator
 from backend.app.graph.state import build_initial_state
 from backend.app.graph.workflow import run_sarf_workflow
 from backend.app.main import app
 from backend.app.schemas import (
     AreaId,
+    CitizenReport,
     CitizenReportCreate,
     RiskSeverity,
     SituationStatus,
+    VisionAssessment,
 )
 from backend.app.services.data_loader import (
     load_infrastructure,
     load_resources,
     scenario_snapshot,
 )
+from backend.app.services.state_store import get_session_store
 
 AREAS = (AreaId.SMOUHA, AreaId.SPORTING, AreaId.RAML)
 
@@ -166,3 +170,143 @@ def test_api_assess_runs_live_workflow() -> None:
         assert data["planning_result"]["verification_passed"] is True
         assert "workflow_orchestrator" not in data["used_stub_components"]
         assert "risk_engine" not in data["used_stub_components"]
+
+
+class _RecordingPlanner(deps.StubPlannerVerifier):
+    """Capture the evidence handed off by the real graph, then plan offline."""
+
+    def build_plan(self, **kwargs):
+        self.inputs = kwargs
+        return super().build_plan(**kwargs)
+
+
+@pytest.fixture
+def offline_planner(monkeypatch):
+    planner = _RecordingPlanner()
+    monkeypatch.setattr(deps, "_planner_override", planner)
+    monkeypatch.setattr(deps, "_report_override", deps.StubReportIntelligence())
+    return planner
+
+
+@pytest.fixture
+def clean_session():
+    store = get_session_store()
+    store.reset()
+    yield store
+    store.reset()
+
+
+@pytest.mark.parametrize(
+    ("inline_kind", "include_session_reports"),
+    [(None, True), ("photo", True), (None, False)],
+)
+def test_saved_report_vision_reaches_live_graph_planner(
+    offline_planner, clean_session, inline_kind, include_session_reports
+) -> None:
+    assert get_orchestrator().is_stub is False
+    with TestClient(app) as client:
+        saved = []
+        for area, photo in [("smouha", True), ("raml", True), ("sporting", False)]:
+            payload = {"raw_text": "Flood water blocks the road", "reporter_hint_area_id": area}
+            if photo:
+                payload.update(image_base64="YWJj", image_mime_type="image/jpeg")
+            response = client.post("/reports", json=payload)
+            assert response.status_code == 201
+            saved.append(response.json())
+
+        # Intake leaves the text report unverified: only the saved vision proves it.
+        assert all(row["report"]["status"] == "reported_incident" for row in saved)
+        assert all(
+            row["vision_assessment"]["resulting_status"] == "verified_incident"
+            for row in saved[:2]
+        )
+        assert saved[2]["vision_assessment"] is None
+
+        payload = {"scenario": "clear_sky", "include_session_reports": include_session_reports}
+        if inline_kind:
+            inline = {"raw_text": "Flood water in Smouha", "reporter_hint_area_id": "smouha"}
+            if inline_kind == "photo":
+                inline.update(image_base64="ZGVm", image_mime_type="image/jpeg")
+            payload["inline_report"] = inline
+        response = client.post("/operations/assess", json=payload)
+        assert response.status_code == 200
+        snapshot = response.json()
+
+        included_rows = saved if include_session_reports else []
+        expected_reports = [CitizenReport.model_validate(row["report"]) for row in included_rows]
+        expected_vision = [
+            VisionAssessment.model_validate(row["vision_assessment"])
+            for row in included_rows if row["vision_assessment"] is not None
+        ]
+        if inline_kind:
+            expected_reports.append(CitizenReport.model_validate(snapshot["report_result"]))
+        else:
+            assert snapshot["report_result"] is None
+        if inline_kind == "photo":
+            vision = VisionAssessment.model_validate(snapshot["vision_result"])
+            assert vision.report_id == snapshot["report_result"]["report_id"]
+            expected_vision.append(vision)
+        else:
+            assert snapshot["vision_result"] is None
+
+        assert offline_planner.inputs["reports"] == expected_reports
+        assert offline_planner.inputs["vision_assessments"] == expected_vision
+        assert snapshot["errors"] == []
+        assert "workflow_orchestrator" not in snapshot["used_stub_components"]
+        plan = snapshot["planning_result"]
+        assert plan["verification_passed"] is True
+        assert any(log["agent_name"] == "verification_layer" for log in snapshot["agent_logs"])
+        tasks = {task["source_reference_id"]: task for task in plan["tasks_considered"]}
+        for row in saved:
+            report_id = row["report"]["report_id"]
+            if include_session_reports:
+                verified = row["vision_assessment"] is not None
+                assert tasks[report_id]["situation_status"] == (
+                    "verified_incident" if verified else "reported_incident"
+                )
+                assert tasks[report_id]["origin_type"] == (
+                    "verified_vision_incident" if verified else "citizen_incident"
+                )
+            else:
+                assert report_id not in tasks
+        # Existing evidence stays with its original report; snapshot fields describe only inline input.
+        persisted = client.get("/reports").json()
+        assert persisted[:3] == saved
+        assert len(persisted) == 3 + bool(inline_kind)
+
+
+@pytest.mark.asyncio
+async def test_saved_evidence_does_not_mutate_caller_lists(offline_planner) -> None:
+    reports = [
+        CitizenReport(
+            report_id="rep_saved", raw_text="Flood water",
+            area_id=AreaId.SMOUHA, summary_en="Saved report",
+        )
+    ]
+    vision = [
+        VisionAssessment(
+            assessment_id="vis_saved", report_id="rep_saved", area_id=AreaId.SMOUHA,
+            water_accumulation_detected=True, scene_summary_en="Saved photo", confidence=0.9,
+            resulting_status=SituationStatus.VERIFIED_INCIDENT,
+        )
+    ]
+    inline = CitizenReportCreate(
+        raw_text="Flood water in Raml", reporter_hint_area_id=AreaId.RAML,
+        image_base64="YWJj", image_mime_type="image/jpeg",
+    )
+    state = build_initial_state(
+        weather_snapshots=_scenario("clear_sky"), infrastructure_profiles=load_infrastructure(),
+        available_resources=load_resources(), existing_reports=reports,
+        existing_vision_assessments=vision, report_input=inline,
+    )
+    assert state["existing_reports"] == reports
+    assert state["existing_reports"] is not reports
+    assert state["existing_vision_assessments"] == vision
+    assert state["existing_vision_assessments"] is not vision
+    snapshot = await run_sarf_workflow(state)
+    assert state["existing_reports"] == reports
+    assert state["existing_vision_assessments"] == vision
+    assert snapshot.errors == []
+    assert len(reports) == len(vision) == 1
+    assert offline_planner.inputs["reports"] == reports + [snapshot.report_result]
+    assert offline_planner.inputs["vision_assessments"] == vision + [snapshot.vision_result]

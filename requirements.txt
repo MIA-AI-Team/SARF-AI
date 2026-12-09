@@ -12,6 +12,9 @@ pydantic-settings>=2.3.0,<3.0.0
 python-dotenv>=1.0.1,<2.0.0
 typing-extensions>=4.12.0
 
+# Workflow orchestration (tested on Python 3.10)
+langgraph==1.2.25
+
 # External HTTP (Open-Meteo, optional OSRM)
 httpx>=0.27.0,<1.0.0
 

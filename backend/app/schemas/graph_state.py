@@ -41,6 +41,7 @@ class SARFGraphState(TypedDict, total=False):
     available_resources: list[EmergencyResource]
     report_input: Optional[CitizenReportCreate]
     existing_reports: list[CitizenReport]
+    existing_vision_assessments: list[VisionAssessment]
 
     # Disjoint parallel agent output channels
     weather_result: Optional[WeatherRiskAgentOutput]

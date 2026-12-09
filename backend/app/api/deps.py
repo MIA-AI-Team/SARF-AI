@@ -704,6 +704,7 @@ class _LiveOrchestratorAdapter:
             "available_resources": available_resources,
             "report_input": inline_report_input,
             "existing_reports": existing_reports,
+            "existing_vision_assessments": list(existing_vision_assessments),
             "agent_logs": [],
             "errors": [],
         }
