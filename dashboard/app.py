@@ -40,6 +40,7 @@ button[kind="primary"] p { color:#fff !important; }
 .stat { background:#fff; border-radius:6px; padding:12px 16px; box-shadow:0 1px 3px rgba(20,38,46,.12); }
 .stat-l { color:#4A5E66; font-size:.85rem; }
 .stat-v { color:#14262E; font-size:1.7rem; font-weight:700; line-height:1.3; }
+[data-testid="stMarkdownContainer"]:has(> .stat, > .card) { margin-bottom: 0; }
 .banner { background:#FFF4D6; border-left:4px solid #B7791F; padding:8px 12px; border-radius:4px; font-size:.9rem; margin-bottom:12px; }
 </style>""", unsafe_allow_html=True)
 
