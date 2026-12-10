@@ -40,6 +40,7 @@ from backend.app.schemas import (
     WeatherSourceType,
 )
 from backend.app.services import data_loader
+from backend.app.services.gemini_key_manager import get_gemini_key_manager, reset_gemini_key_manager
 from backend.app.services.map_service import MapService, reset_map_service
 from backend.app.services.state_store import get_session_store
 
@@ -57,10 +58,11 @@ OFFLINE_VISION_UNAVAILABLE_PREFIX = "Photo analysis is unavailable"
 def _clean_live_environment(monkeypatch: pytest.MonkeyPatch):
     """Reset session state, integration overrides, and enable OSRM for live tests."""
     get_settings.cache_clear()
+    reset_gemini_key_manager()
     settings = get_settings()
-    if not settings.gemini_api_key.strip():
+    if not get_gemini_key_manager().get_keys(settings):
         pytest.fail(
-            "GEMINI_API_KEY is empty in .env — real-API pipeline tests require a valid Gemini API key."
+            "No Gemini API keys configured in .env/env — real-API pipeline tests require at least one valid key."
         )
 
     # Enable live OSRM road routing for the full pipeline run
@@ -437,3 +439,33 @@ def test_live_end_to_end_pipeline_open_meteo_gemini_osrm_langgraph_hitl(
     final_reset = client.post("/operations/reset")
     assert final_reset.status_code == 200
     assert final_reset.json()["resources_available"] == 3
+
+
+@pytest.mark.live
+def test_live_key_manager_rotates_past_bad_railway_key_to_working_key(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Live Gemini proof: key#1 (GEMINI_API_KEY_1) is invalid -> automatically rotates to real key#2."""
+    settings = get_settings()
+    real_keys = get_gemini_key_manager().get_keys(settings)
+    assert real_keys, "Need at least one valid Gemini key"
+    working_key = real_keys[0]
+
+    reset_gemini_key_manager()
+    monkeypatch.setattr(settings, "gemini_api_key", "")
+    monkeypatch.setattr(settings, "gemini_api_keys", "")
+    monkeypatch.setattr(settings, "gemini_read_env_key_pool", True)
+    monkeypatch.setenv("GEMINI_API_KEY_1", "AIzaSyINVALID_RAILWAY_TEST_KEY_0000")
+    monkeypatch.setenv("GEMINI_API_KEY_2", working_key)
+
+    resp = client.post(
+        "/reports",
+        json={"raw_text": "الميه قافلة الشارع عند ميدان فيكتور عمانويل في سموحة والعربيات واقفة"},
+    )
+    assert resp.status_code == 201, resp.text
+    report = resp.json()["report"]
+    assert report["area_id"] == "smouha"
+    assert report["summary_en"] != OFFLINE_REPORT_FALLBACK_SUMMARY
+    assert report["extraction_confidence"] > 0.6
+    assert get_gemini_key_manager().is_key_permanently_unhealthy("AIzaSyINVALID_RAILWAY_TEST_KEY_0000")

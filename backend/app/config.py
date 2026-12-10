@@ -39,8 +39,12 @@ class Settings(BaseSettings):
     osrm_base_url: str = "https://router.project-osrm.org"
     osrm_timeout_seconds: float = 2.5
 
-    # Gemini (consumed by llm_service.py)
+    # Gemini (consumed by gemini_key_manager.py & llm_service.py)
+    # Supports single GEMINI_API_KEY, comma/JSON list GEMINI_API_KEYS,
+    # and numbered/named Railway env vars (GEMINI_API_KEY_1, GEMINI_API_KEY_2, ...).
     gemini_api_key: str = ""
+    gemini_api_keys: str = ""
+    gemini_read_env_key_pool: bool = True
     gemini_model: str = "gemini-3.8-flash"
     gemini_fallback_models: list[str] = Field(
         default_factory=lambda: [
@@ -50,6 +54,7 @@ class Settings(BaseSettings):
         ]
     )
     gemini_timeout_seconds: float = 60.0
+    gemini_retry_backoff_seconds: float = 1.5
     gemini_thinking_level: str | None = "LOW"
 
     @property

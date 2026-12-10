@@ -218,4 +218,4 @@ async def test_llm_service_fails_over_on_daily_429_and_unsupported_thinking_conf
     result = await llm_service.generate_json("Return JSON")
     assert result == {"ok": True}
     assert len(calls) == 3
-    assert "gemini-3.8-flash" in llm_service._MODEL_COOLDOWN_UNTIL
+    assert not llm_service.get_gemini_key_manager().is_key_available("test-key", "gemini-3.8-flash")
