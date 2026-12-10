@@ -629,6 +629,20 @@ class _LiveReportIntelligenceAdapter:
         self._report_fn = report_fn
         self._vision_fn = vision_fn
 
+    async def analyze_vision(
+        self,
+        payload: CitizenReportCreate,
+        report: CitizenReport,
+    ) -> Optional[VisionAssessment]:
+        if not payload.has_photo or self._vision_fn is None:
+            return None
+        raw_vis = self._vision_fn(payload, report)
+        if inspect.isawaitable(raw_vis):
+            raw_vis = await raw_vis
+        if raw_vis is None:
+            return None
+        return raw_vis if isinstance(raw_vis, VisionAssessment) else VisionAssessment.model_validate(raw_vis)
+
     async def analyze_report(
         self,
         payload: CitizenReportCreate,
@@ -639,15 +653,7 @@ class _LiveReportIntelligenceAdapter:
             raw_rep = await raw_rep
         report = raw_rep if isinstance(raw_rep, CitizenReport) else CitizenReport.model_validate(raw_rep)
 
-        vision: Optional[VisionAssessment] = None
-        if payload.has_photo and self._vision_fn is not None:
-            raw_vis = self._vision_fn(payload, report)
-            if inspect.isawaitable(raw_vis):
-                raw_vis = await raw_vis
-            if raw_vis is not None:
-                vision = (
-                    raw_vis if isinstance(raw_vis, VisionAssessment) else VisionAssessment.model_validate(raw_vis)
-                )
+        vision = await self.analyze_vision(payload, report)
         return report, vision
 
 

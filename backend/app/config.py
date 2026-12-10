@@ -42,6 +42,15 @@ class Settings(BaseSettings):
     # Gemini (consumed by llm_service.py)
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.8-flash"
+    gemini_fallback_models: list[str] = Field(
+        default_factory=lambda: [
+            "gemini-3.5-flash",
+            "gemini-3.5-flash-lite",
+            "gemini-3.1-flash-lite",
+        ]
+    )
+    gemini_timeout_seconds: float = 60.0
+    gemini_thinking_level: str | None = "LOW"
 
     @property
     def mock_dir(self) -> Path:

@@ -93,13 +93,13 @@ def submit_report(raw_text, image_b64=None, mime=None, *, area_hint=None):
         body["reporter_hint_area_id"] = area_hint
     if image_b64:
         body.update(image_base64=image_b64, image_mime_type=mime or "image/jpeg")
-    return _call("POST", "/reports", json=body, timeout=50)
+    return _call("POST", "/reports", json=body, timeout=150)
 
 
 def assess(scenario="default"):
     if using_mock():
         return _mock(mock_backend.assess, scenario)
-    return _call("POST", "/operations/assess", json={"scenario": scenario}, timeout=60)
+    return _call("POST", "/operations/assess", json={"scenario": scenario}, timeout=150)
 
 
 def latest_plan():

@@ -56,6 +56,8 @@ async def citizen_report_node(state: SARFGraphState) -> dict[str, Any]:
         text_only = payload.model_copy(update={"image_base64": None, "image_filename": None})
         processor = get_report_processor()
         report, _ = await processor.analyze_report(text_only, loc)
+        if payload.has_photo and not report.has_photo:
+            report = report.model_copy(update={"has_photo": True})
         area_label = report.area_id.value if report.area_id else "unmatched"
         return {
             "report_result": report,
@@ -100,7 +102,12 @@ async def vision_node(state: SARFGraphState) -> dict[str, Any]:
             longitude=payload.longitude,
         )
         processor = get_report_processor()
-        _, vision = await processor.analyze_report(payload, loc)
+        report_res = state.get("report_result")
+        analyze_vision = getattr(processor, "analyze_vision", None)
+        if report_res is not None and callable(analyze_vision):
+            vision = await analyze_vision(payload, report_res)
+        else:
+            _, vision = await processor.analyze_report(payload, loc)
         if vision is None:
             return {
                 "vision_result": None,

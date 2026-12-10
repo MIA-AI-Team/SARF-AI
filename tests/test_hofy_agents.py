@@ -170,3 +170,52 @@ async def test_vision_agent_rejects_invalid_mime_type(smouha_match):
     assessment = await vision_agent.analyze_flood_image(payload, report)
     assert assessment.photo_plausibility == "uncertain"
     assert assessment.confidence == 0.0
+
+
+@pytest.mark.asyncio
+async def test_llm_service_fails_over_on_daily_429_and_unsupported_thinking_config(monkeypatch):
+    import httpx
+    from backend.app.config import get_settings
+    from backend.app.services import llm_service
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "gemini_api_key", "test-key")
+    monkeypatch.setattr(settings, "gemini_model", "gemini-3.8-flash")
+    monkeypatch.setattr(settings, "gemini_fallback_models", ["gemini-legacy-flash"])
+    monkeypatch.setattr(settings, "gemini_thinking_level", "LOW")
+
+    calls: list[tuple[str, bool]] = []
+
+    class FakeAsyncClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        async def post(self, url: str, *, headers=None, json=None):
+            has_thinking = "thinkingConfig" in json["generationConfig"]
+            calls.append((url, has_thinking))
+            req = httpx.Request("POST", url)
+            if "gemini-3.8-flash" in url:
+                return httpx.Response(
+                    429,
+                    json={"error": {"message": "Generate content requests per day limit exceeded"}},
+                    request=req,
+                )
+            if has_thinking:
+                return httpx.Response(400, json={"error": {"message": "Unknown field thinkingConfig"}}, request=req)
+            return httpx.Response(
+                200,
+                json={"candidates": [{"content": {"parts": [{"text": '{"ok": true}'}]}}]},
+                request=req,
+            )
+
+    monkeypatch.setattr(llm_service.httpx, "AsyncClient", FakeAsyncClient)
+    result = await llm_service.generate_json("Return JSON")
+    assert result == {"ok": True}
+    assert len(calls) == 3
+    assert "gemini-3.8-flash" in llm_service._MODEL_COOLDOWN_UNTIL
